@@ -3,6 +3,10 @@ const API_BASE_URL = (
   (typeof process !== 'undefined' && (process.env?.NEXT_PUBLIC_API_BASE_URL || process.env?.NEXT_PUBLIC_API_URL)) ||
   ''
 ).replace(/\/$/, '')
+const REALTIME_URL = (
+  (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_REALTIME_URL) ||
+  ''
+).trim()
 const TOKEN_KEY = 'cyclosec_access_token'
 const REFRESH_TOKEN_KEY = 'cyclosec_refresh_token'
 const USER_KEY = 'cyclosec_user'
@@ -43,6 +47,14 @@ export function getAuthState() {
     user = null
   }
   return { token, user }
+}
+
+export function getRealtimeWebSocketUrl() {
+  if (!REALTIME_URL && !API_BASE_URL) return null
+  const url = new URL(REALTIME_URL || '/api/v1/realtime', API_BASE_URL || undefined)
+  if (url.protocol === 'https:') url.protocol = 'wss:'
+  else if (url.protocol === 'http:') url.protocol = 'ws:'
+  return url.toString()
 }
 
 export async function login(email, password, mfaCode) {

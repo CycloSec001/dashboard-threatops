@@ -59,7 +59,18 @@ Flat normalized fields may only be used when they are explicitly produced by the
 | Query validation | `POST /api/query` accepts backend CSQL, rejects tenant overrides, and returns `400` for invalid fields. | Keep query text user-supplied, omit tenant context from the request, and map `400`/`403`/`503` to distinct UI states. |
 | Tenant isolation | Tenant identity comes from JWT and query/body `tenant_id` overrides are rejected. | Never add tenant IDs from URL, local storage, or component state to API requests. |
 | Custom dashboards | The old UI stored dashboard definitions and KPI cards in local storage, which is not a backend production contract. | Use `/api/v1/dashboards/custom`; widget KPI sources are validated against the backend KPI registry. |
-| Live updates | The backend exposes polling endpoints, not a dashboard WebSocket/SSE contract. | Poll supported list/KPI endpoints with bounded refresh intervals; do not imply real-time streaming. |
+| Live updates | Existing HTTP APIs remain the request/response contract; `WS /api/v1/realtime` distributes tenant-scoped resource invalidations over Redis Pub/Sub. | Keep reads, searches, queries, and commands on the authenticated HTTP client. On a WebSocket invalidation, refetch the active view through those same APIs; never put record payloads or tenant selectors in the WebSocket protocol. Configure the browser's public WebSocket/API origin and proxy upgrade support. |
+
+Realtime invalidations are mapped to the existing backend-backed UI areas:
+
+| WebSocket resource | Engines source | Dashboard areas refreshed through HTTP |
+| --- | --- | --- |
+| `events` | Successful ingest/storage | Alerts & signals, event explorer, detection analytics, threat hunting, event-derived KPIs |
+| `incidents` | CDE incident publication | Active incidents, incident timeline, attack chains, incident analytics |
+| `investigations` | AIE enriched incident publication | Investigation workspace |
+| `threat_intelligence` | Threat-intelligence enrichment | Threat intelligence, IOC, actor, and campaign views |
+| `decisions`, `actions` | Decision/SOAR engine output | AI decisions, approvals, action history, automation analytics |
+| `audit`, `evidence`, `kpis`, `domains` | Successful corresponding API mutation | Audit, evidence, KPI, and domain views |
 
 ## Domain capability contracts
 

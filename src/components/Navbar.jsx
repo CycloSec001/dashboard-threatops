@@ -21,6 +21,7 @@ export default function Navbar({
   setActive,
   avatarSrc,
   backendStatus = { online: false },
+  realtimeStatus = 'disconnected',
   currentUser = null,
 }) {
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -60,6 +61,22 @@ export default function Navbar({
           <span className={`w-2 h-2 rounded-full ${backendStatus.online ? 'bg-htb-green shadow-[0_0_8px_rgba(57,255,106,0.6)] animate-pulse' : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]'}`} />
           <span className="text-slate-300 font-medium">
             {backendStatus.online ? (currentUser?.tenant_id || 'Connected') : 'Offline'}
+          </span>
+        </div>
+        <div
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-white/[0.08] bg-white/[0.03] text-[11px] font-mono"
+          title={`Realtime updates: ${realtimeStatus}`}
+          aria-live="polite"
+        >
+          <span className={`w-2 h-2 rounded-full ${
+            realtimeStatus === 'connected'
+              ? 'bg-htb-green shadow-[0_0_8px_rgba(57,255,106,0.6)]'
+              : realtimeStatus === 'connecting' || realtimeStatus === 'reconnecting'
+                ? 'bg-amber-400 animate-pulse'
+                : 'bg-slate-500'
+          }`} />
+          <span className="hidden text-slate-300 font-medium sm:inline">
+            {realtimeStatus === 'connected' ? 'Live' : realtimeStatus === 'unconfigured' ? 'Live off' : 'Reconnecting'}
           </span>
         </div>
 

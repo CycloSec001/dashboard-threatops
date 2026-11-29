@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, createContext, useContext } from 'rea
 import Sidebar from './Sidebar'
 import Navbar from './Navbar'
 import { checkBackendHealth, getAuthState, subscribeAuth } from '../api/client'
+import { subscribeRealtime } from '../api/realtimeClient'
 import Login from './Login'
 
 export const ThreatOpsContext = createContext({
@@ -12,6 +13,7 @@ export const ThreatOpsContext = createContext({
   selectedTime: 'Last 24 Hours',
   setSelectedTime: () => {},
   backendStatus: { online: false },
+  realtimeStatus: 'disconnected',
   currentUser: null,
 })
 
@@ -26,6 +28,8 @@ export default function ClientShell({ children, initialPage = 'overview' }) {
   const [defaultSettingsTab, setDefaultSettingsTab] = useState('general')
   const [avatarSrc, setAvatarSrc] = useState(null)
   const [backendStatus, setBackendStatus] = useState({ online: false })
+  const [realtimeStatus, setRealtimeStatus] = useState('disconnected')
+  const [realtimeRefreshKey, setRealtimeRefreshKey] = useState(0)
   const [currentUser, setCurrentUser] = useState(null)
   const [authReady, setAuthReady] = useState(false)
 
@@ -49,6 +53,28 @@ export default function ClientShell({ children, initialPage = 'overview' }) {
       return () => window.removeEventListener('popstate', handlePopState)
     }
   }, [])
+
+  useEffect(() => {
+    if (!currentUser || !getAuthState().token) return undefined
+
+    let refreshTimer
+    const unsubscribe = subscribeRealtime(message => {
+      if (message.type === 'connection.status') {
+        setRealtimeStatus(message.status)
+      }
+      if (message.type !== 'connection.ready' && message.type !== 'resource.updated') return
+      if (refreshTimer) return
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null
+        setRealtimeRefreshKey(key => key + 1)
+      }, 1000)
+    })
+
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer)
+      unsubscribe()
+    }
+  }, [currentUser])
 
   // Check backend health & auth
   useEffect(() => {
@@ -106,6 +132,7 @@ export default function ClientShell({ children, initialPage = 'overview' }) {
     selectedTime,
     setSelectedTime,
     backendStatus,
+    realtimeStatus,
     currentUser,
     defaultSettingsTab,
     avatarSrc,
@@ -133,10 +160,13 @@ export default function ClientShell({ children, initialPage = 'overview' }) {
             setActive={handleSetActive}
             avatarSrc={avatarSrc}
             backendStatus={backendStatus}
+            realtimeStatus={realtimeStatus}
             currentUser={currentUser}
           />
           <main className="app-content flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden relative z-0">
-            {typeof children === 'function' ? children({ activeItem, handleSetActive, selectedTime, defaultSettingsTab, avatarSrc, setAvatarSrc }) : children}
+            <div key={realtimeRefreshKey} className="contents">
+              {typeof children === 'function' ? children({ activeItem, handleSetActive, selectedTime, defaultSettingsTab, avatarSrc, setAvatarSrc }) : children}
+            </div>
           </main>
         </div>
       </div>

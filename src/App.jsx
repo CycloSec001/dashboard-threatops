@@ -70,6 +70,7 @@ import IncidentAudit from './views/IncidentAudit'
 import RiskPostureGovernance from './views/RiskPostureGovernance'
 import Login from './components/Login'
 import { checkBackendHealth, getAuthState, subscribeAuth } from './api/client'
+import { subscribeRealtime } from './api/realtimeClient'
 import CapabilityState from './components/CapabilityState'
 
 function DummyPage({ title }) {
@@ -101,6 +102,8 @@ export default function App() {
   const [defaultSettingsTab, setDefaultSettingsTab] = useState('general')
   const [avatarSrc, setAvatarSrc] = useState(null)
   const [backendStatus, setBackendStatus] = useState({ online: false })
+  const [realtimeStatus, setRealtimeStatus] = useState('disconnected')
+  const [realtimeRefreshKey, setRealtimeRefreshKey] = useState(0)
 
   useEffect(() => subscribeAuth((user, token) => setAuthState({ user, token })), [])
 
@@ -109,6 +112,26 @@ export default function App() {
     checkBackendHealth().then(status => { if (active) setBackendStatus(status) })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (!authState.token) return undefined
+
+    let refreshTimer
+    const unsubscribe = subscribeRealtime(message => {
+      if (message.type === 'connection.status') setRealtimeStatus(message.status)
+      if (message.type !== 'connection.ready' && message.type !== 'resource.updated') return
+      if (refreshTimer) return
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null
+        setRealtimeRefreshKey(key => key + 1)
+      }, 1000)
+    })
+
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer)
+      unsubscribe()
+    }
+  }, [authState.token])
 
   if (!authState.token || !authState.user) {
     return <Login onAuthenticated={user => setAuthState({ user, token: getAuthState().token })} />
@@ -355,8 +378,11 @@ export default function App() {
           avatarSrc={avatarSrc}
           currentUser={authState.user}
           backendStatus={backendStatus}
+          realtimeStatus={realtimeStatus}
         />
-        {renderPage()}
+        <div key={realtimeRefreshKey} className="contents">
+          {renderPage()}
+        </div>
       </div>
     </div>
   )
