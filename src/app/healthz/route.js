@@ -16,9 +16,9 @@ export async function GET(request) {
       statusText: response.statusText,
       headers: response.headers,
     })
-  } catch (err) {
+  } catch {
     return new Response(
-      JSON.stringify({ status: 'offline', online: false, error: err.message }),
+      JSON.stringify({ status: 'offline', online: false, error: 'Backend service unreachable' }),
       {
         status: 200,
         headers: { 'Content-Type': 'application/json' },

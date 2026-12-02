@@ -1,22 +1,24 @@
 import { useState, useEffect, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
   PieChart, Pie, Cell, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts'
 import {
-  MdWarningAmber, MdOutlineRemoveRedEye, MdOpenInNew,
-  MdArrowUpward, MdOutlineErrorOutline, MdHourglassEmpty
+  MdWarningAmber, MdHourglassEmpty
 } from 'react-icons/md'
 import {
-  BiShieldQuarter, BiXCircle, BiCheckCircle,
-  BiPlusCircle, BiSearchAlt, BiCheckShield, BiTime
+  BiShieldQuarter, BiXCircle,
+  BiSearchAlt, BiTime
 } from 'react-icons/bi'
 
 import { fetchActiveIncidentsData } from '../data/incidentsData'
 import PageShell, { ActSection } from '../components/PageShell'
 import { KpiBigNumber } from '../components/KpiCards'
 import DetailTable from '../components/DetailTable'
+import IncidentDetailsModal from '../components/IncidentDetailsModal'
+import CapabilityState from '../components/CapabilityState'
+import { useThreatOps } from '../components/ClientShell'
+import { requestState } from '../adapters/responseAdapter'
 
 const TT = {
   contentStyle: { background: 'rgba(10, 15, 25, 0.9)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 11, color: '#f3f4f6', boxShadow: '0 4px 12px rgba(0,0,0,0.5)' },
@@ -25,16 +27,19 @@ const TT = {
 }
 
 export default function ActiveIncidents({ selectedTime, setActive }) {
+  const { currentUser } = useThreatOps()
   const [data, setData] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [isError, setIsError] = useState(false)
+  const [errorState, setErrorState] = useState(null)
+  const [selectedIncidentId, setSelectedIncidentId] = useState(null)
 
   const loadData = useCallback(async () => {
-    setIsLoading(true); setIsError(false)
-    try { setData(await fetchActiveIncidentsData(selectedTime)) } 
-    catch { setIsError(true) } 
+    setIsLoading(true); setErrorState(null)
+    setData(null)
+    try { setData(await fetchActiveIncidentsData(selectedTime, currentUser?.tenant_id)) }
+    catch (error) { setErrorState(requestState(error)) }
     finally { setIsLoading(false) }
-  }, [selectedTime])
+  }, [selectedTime, currentUser?.tenant_id])
 
   useEffect(() => { loadData() }, [loadData])
 
@@ -51,28 +56,22 @@ export default function ActiveIncidents({ selectedTime, setActive }) {
     { header: 'Incident ID', accessor: 'id' },
     { header: 'Severity', accessor: 'severity', render: v => <span className={`px-1.5 py-0.5 rounded-[4px] text-[9.5px] font-bold uppercase tracking-wider border ${v === 'Critical' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : v === 'High' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' : v === 'Medium' ? 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'}`}>{v}</span> },
     { header: 'Title', accessor: 'title' },
-    { header: 'Affected Asset', accessor: 'asset' },
     { header: 'Detection Source', accessor: 'source' },
-    { header: 'Assignee', accessor: 'assignee' },
+    { header: 'Findings', accessor: 'findingCount' },
+    { header: 'Events', accessor: 'eventCount' },
     { header: 'Status', accessor: 'status', render: v => <span className={`px-1.5 py-0.5 rounded-[4px] text-[9.5px] font-bold uppercase tracking-wider border ${v === 'New' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' : v === 'Investigating' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' : v === 'Escalated' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'}`}>{v}</span> },
-    { header: 'Age', accessor: 'age' },
-    { header: 'SLA', accessor: 'sla', render: v => <span className={`font-medium ${v === 'Breached' ? 'text-rose-400' : v === 'At Risk' ? 'text-amber-400' : 'text-emerald-400'}`}>{v}</span> },
     { header: 'Last Activity', accessor: 'lastActivity' },
-    { header: 'Actions', accessor: 'id', render: () => (
-      <div className="flex gap-2 text-slate-400">
-        <MdOutlineRemoveRedEye size={13} className="cursor-pointer hover:text-cyan-400 transition-colors" title="View Details" />
-        <MdOpenInNew size={12} className="cursor-pointer hover:text-white transition-colors" title="Open in Workspace" />
-      </div>
-    )}
   ]
 
   return (
     <PageShell section="Command Center" title="Active Incidents"
       subtitle="Real-time view of all active incidents in your environment."
-      selectedTime={selectedTime} isLoading={isLoading} isError={isError}
+      selectedTime={selectedTime} isLoading={isLoading}
       lastUpdated={data?._lastUpdated} onRefresh={loadData}>
 
       <div className="flex flex-col gap-3.5 w-full">
+        {errorState && <CapabilityState state={errorState} onRetry={loadData} />}
+        {data?.tenantId && <p className="text-[10px] text-slate-500">Authenticated tenant: <span className="font-mono">{data.tenantId}</span></p>}
 
         <ActSection act="act1">
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -188,11 +187,19 @@ export default function ActiveIncidents({ selectedTime, setActive }) {
               title="Incident Queue" 
               columns={cols} 
               data={data?.incidentsTable || []} 
+              onRowClick={row => setSelectedIncidentId(row.id)}
             />
           </div>
         </ActSection>
 
       </div>
+      {selectedIncidentId && <IncidentDetailsModal
+        incidentId={selectedIncidentId}
+        tenantId={currentUser?.tenant_id}
+        canUpdateStatus={currentUser?.permissions?.includes('incidents:write') || currentUser?.permissions?.includes('incidents:update')}
+        onClose={() => setSelectedIncidentId(null)}
+        onUpdated={loadData}
+      />}
     </PageShell>
   )
 }

@@ -29,7 +29,12 @@ export async function fetchEvidenceSources() {
 export async function fetchEvidenceRecords(filters = {}) {
   try {
     const response = await api.getEvidence({ incidentId: filters.incidentId, limit: filters.limit })
-    let records = (response?.data || []).map(mapEvidence)
+    if (!Array.isArray(response?.data) || !response.tenant_id || (filters.tenantId && response.tenant_id !== filters.tenantId)) {
+      const error = new Error('The evidence response tenant did not match the authenticated session.')
+      error.status = 403
+      throw error
+    }
+    let records = response.data.map(mapEvidence)
     if (filters.source && filters.source !== 'All Sources') records = records.filter(record => record.source.toLowerCase().includes(filters.source.toLowerCase()))
     if (filters.severity && filters.severity !== 'All Severity') records = records.filter(record => record.severity === filters.severity)
     if (filters.evidenceType && filters.evidenceType !== 'All Types') records = records.filter(record => record.type === filters.evidenceType)
@@ -39,10 +44,15 @@ export async function fetchEvidenceRecords(filters = {}) {
   }
 }
 
-export async function fetchEvidenceById(id, incidentId) {
+export async function fetchEvidenceById(id, incidentId, expectedTenantId) {
   try {
     const response = await api.getEvidenceById(id, incidentId)
-    return { status: 'success', data: response?.data ? mapEvidence(response.data) : null, error: null }
+    if (!response?.data || !response.tenant_id || (expectedTenantId && response.tenant_id !== expectedTenantId)) {
+      const error = new Error('The evidence response tenant did not match the authenticated session.')
+      error.status = expectedTenantId && response?.tenant_id !== expectedTenantId ? 403 : 0
+      throw error
+    }
+    return { status: 'success', data: mapEvidence(response.data), error: null }
   } catch (error) {
     return { status: 'error', data: null, error: error.message || `Evidence record ${id} not found.`, httpStatus: error.status || 0 }
   }

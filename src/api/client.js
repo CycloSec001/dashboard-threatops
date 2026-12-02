@@ -11,21 +11,18 @@ const TOKEN_KEY = 'cyclosec_access_token'
 const REFRESH_TOKEN_KEY = 'cyclosec_refresh_token'
 const USER_KEY = 'cyclosec_user'
 
-function getStoredItem(key) {
+function clearPersistedAuth() {
   if (typeof window === 'undefined') return null
-  try { return localStorage.getItem(key) } catch { return null }
-}
-
-function setStoredItem(key, value) {
-  if (typeof window === 'undefined') return
   try {
-    if (value === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
-  } catch {
-    // Storage is optional; the in-memory auth subscriber still receives changes.
-  }
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(REFRESH_TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+  } catch {}
 }
 
+clearPersistedAuth()
+
+let authState = { token: null, user: null }
 let authSubscribers = []
 
 export function subscribeAuth(callback) {
@@ -38,15 +35,7 @@ function notifyAuth(user, token) {
 }
 
 export function getAuthState() {
-  const token = getStoredItem(TOKEN_KEY)
-  let user = null
-  try {
-    const raw = getStoredItem(USER_KEY)
-    if (raw) user = JSON.parse(raw)
-  } catch {
-    user = null
-  }
-  return { token, user }
+  return authState
 }
 
 export function getRealtimeWebSocketUrl() {
@@ -68,23 +57,24 @@ export async function login(email, password, mfaCode) {
     ? await response.json().catch(() => ({}))
     : {}
   if (!response.ok) {
-    const error = new Error(payload.detail || payload.message || `Authentication failed (${response.status}).`)
+    const error = new Error(response.status === 401 ? 'Invalid email or password.' : `Authentication failed (${response.status}).`)
     error.status = response.status
-    error.data = payload
     throw error
   }
-  setStoredItem(TOKEN_KEY, payload.access_token)
-  setStoredItem(REFRESH_TOKEN_KEY, payload.refresh_token)
-  setStoredItem(USER_KEY, payload.user)
-  notifyAuth(payload.user, payload.access_token)
+  if (!payload.access_token || !payload.user) {
+    const error = new Error('The authentication service returned an invalid session.')
+    error.status = response.status
+    throw error
+  }
+  authState = { token: payload.access_token, user: payload.user }
+  notifyAuth(authState.user, authState.token)
   return payload
 }
 
 export function logout() {
-  setStoredItem(TOKEN_KEY, null)
-  setStoredItem(REFRESH_TOKEN_KEY, null)
-  setStoredItem(USER_KEY, null)
-  notifyAuth(null, null)
+  clearPersistedAuth()
+  authState = { token: null, user: null }
+  notifyAuth(authState.user, authState.token)
 }
 
 export async function checkBackendHealth() {
@@ -93,7 +83,7 @@ export async function checkBackendHealth() {
     const payload = await response.json().catch(() => ({}))
     return { online: response.ok && payload.status === 'ok', service: payload.service || 'api_gateway', status: response.status }
   } catch (error) {
-    return { online: false, status: 0, error: error.message }
+    return { online: false, status: 0, error: 'The backend is unavailable.' }
   }
 }
 
@@ -112,7 +102,7 @@ export async function apiClient(endpoint, options = {}) {
   let response
   try {
     response = await fetch(endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`, {
-      ...options, headers, body, signal: options.signal || controller.signal,
+    ...options, headers, body, signal: options.signal || controller.signal, cache: options.cache || 'no-store',
     })
   } catch (error) {
     const requestError = new Error(error.name === 'AbortError' ? 'The backend request timed out.' : 'The backend is unavailable.')
@@ -137,9 +127,8 @@ export async function apiClient(endpoint, options = {}) {
       422: 'The request parameters or context were rejected.',
       503: 'The backend service is unavailable.',
     }
-    const error = new Error(payload?.detail || payload?.message || messages[response.status] || `API request failed (${response.status}).`)
+    const error = new Error(messages[response.status] || `The backend request failed (${response.status}).`)
     error.status = response.status
-    error.data = payload
     error.correlationId = response.headers.get('X-Correlation-ID') || correlationId
     throw error
   }
@@ -165,6 +154,9 @@ export const api = {
   checkHealth: checkBackendHealth,
   getIncidents: params => apiClient(`/api/v1/incidents${queryString({ time_range: params?.timeRange, severity: params?.severity, status: params?.status, attack_category: params?.attackCategory, limit: params?.limit, cursor: params?.cursor })}`),
   getIncidentById: id => apiClient(`/api/v1/incidents/${encodeURIComponent(id)}`),
+  getIncidentEvents: id => apiClient(`/api/v1/incidents/${encodeURIComponent(id)}/events`),
+  getIncidentTimeline: id => apiClient(`/api/v1/incidents/${encodeURIComponent(id)}/timeline`),
+  updateIncidentStatus: (id, status) => apiClient(`/api/v1/incidents/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } }),
   getEvents: params => apiClient(`/api/v1/events${queryString({ time_range: params?.timeRange, event_domain: params?.eventDomain, event_type: params?.eventType, severity: params?.severity, limit: params?.limit, cursor: params?.cursor })}`),
   getThreatIntel: (resource = 'indicators', params = {}) => apiClient(`/api/v1/threat-intelligence/${resource}${queryString({ indicator_type: params.type, severity: params.severity, limit: params.limit })}`),
   getInvestigation: id => apiClient(`/api/v1/investigations/${encodeURIComponent(id)}`),

@@ -11,10 +11,13 @@ import { fetchThreatHuntingData } from '../api/threatHuntingApi'
 import { threatHuntingKpis } from '../data/threatOpsThreatHuntingKpis'
 import api from '../api/client'
 import CapabilityState from '../components/CapabilityState'
+import { requestState } from '../adapters/responseAdapter'
+import { useThreatOps } from '../components/ClientShell'
 
 const TT = { backgroundColor: 'rgba(10, 15, 25, 0.9)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#f3f4f6', fontSize: '11px', boxShadow: '0 4px 12px rgba(0,0,0,0.5)' }
 
 export default function ThreatHunting({ selectedTime, setActive }) {
+  const { currentUser } = useThreatOps()
   const [data, setData] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isError, setIsError] = useState(false)
@@ -22,7 +25,6 @@ export default function ThreatHunting({ selectedTime, setActive }) {
   const [activeFilter, setActiveFilter] = useState('All Sources')
   const [queryState, setQueryState] = useState('IDLE')
   const [queryResults, setQueryResults] = useState(null)
-  const [queryError, setQueryError] = useState(null)
 
   const load = useCallback(async () => {
     setIsLoading(true); setIsError(false)
@@ -34,14 +36,17 @@ export default function ThreatHunting({ selectedTime, setActive }) {
   const runHunt = async () => {
     if (!query.trim()) return
     setQueryState('LOADING')
-    setQueryError(null)
     try {
-      const response = await api.runQuery(query.trim())
+      const response = await api.search(query.trim())
+      if (!Array.isArray(response?.data) || !response.tenant_id || response.tenant_id !== currentUser?.tenant_id) {
+        const error = new Error('The search response tenant did not match the authenticated session.')
+        error.status = response?.tenant_id ? 403 : 0
+        throw error
+      }
       setQueryResults(response)
       setQueryState('SUCCESS')
     } catch (error) {
-      setQueryState(error.status === 503 ? 'SERVICE_UNAVAILABLE' : 'ERROR')
-      setQueryError(error)
+      setQueryState(requestState(error))
     }
   }
 
@@ -106,8 +111,7 @@ export default function ThreatHunting({ selectedTime, setActive }) {
             </button>
           </div>
 
-          {queryState === 'SERVICE_UNAVAILABLE' && <CapabilityState state="SERVICE_UNAVAILABLE" />}
-          {queryState === 'ERROR' && <CapabilityState state={queryError?.status === 400 || queryError?.status === 422 ? 'VALIDATION_ERROR' : 'BACKEND_UNAVAILABLE'} />}
+          {!['IDLE', 'LOADING', 'SUCCESS'].includes(queryState) && <CapabilityState state={queryState} />}
           {queryState === 'SUCCESS' && (
             <div className="rounded-lg border border-white/[0.08] p-4 text-xs text-slate-300">
               {Array.isArray(queryResults?.data) && queryResults.data.length > 0

@@ -2,9 +2,22 @@ import api from '../api/client'
 
 const ranges = { 'Last 24 Hours': '24h', 'Last 7 Days': '7d', 'Last 30 Days': '30d', 'Last 90 Days': '90d' }
 
-export async function fetchActiveIncidentsData(timeFilter) {
+export async function fetchActiveIncidentsData(timeFilter, expectedTenantId) {
   const response = await api.getIncidents({ timeRange: ranges[timeFilter] || '24h', limit: 50 })
-  const records = response?.data || []
+  if (!Array.isArray(response?.data) || !response.tenant_id) {
+    throw new Error('The backend returned an invalid incidents response.')
+  }
+  if (expectedTenantId && response.tenant_id !== expectedTenantId) {
+    const error = new Error('The incidents response tenant did not match the authenticated session.')
+    error.status = 403
+    throw error
+  }
+  const records = response.data
+  if (records.some(incident => incident.tenant_id !== response.tenant_id)) {
+    const error = new Error('The incidents response contained data for another tenant.')
+    error.status = 403
+    throw error
+  }
   const counts = records.reduce((summary, incident) => {
     const rawSev = incident.severity || incident.alert?.type || incident.alert?.severity
     const rawStatus = incident.status
@@ -14,7 +27,7 @@ export async function fetchActiveIncidentsData(timeFilter) {
     return summary
   }, {
     severity: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 },
-    status: { NEW: 0, INVESTIGATING: 0, CONTAINED: 0, ESCALATED: 0, CLOSED: 0 },
+    status: { NEW: 0, TRIAGED: 0, INVESTIGATING: 0, CONTAINED: 0, REMEDIATED: 0, ESCALATED: 0, CLOSED: 0 },
     unassigned: 0,
   })
 
@@ -30,8 +43,10 @@ export async function fetchActiveIncidentsData(timeFilter) {
 
     const rawStatus = String(incident.status || '').toLowerCase()
     const status = rawStatus === 'new' ? 'New'
+      : rawStatus === 'triaged' ? 'Triaged'
       : rawStatus === 'investigating' ? 'Investigating'
       : rawStatus === 'contained' ? 'Contained'
+      : rawStatus === 'remediated' ? 'Remediated'
       : rawStatus === 'escalated' ? 'Escalated'
       : rawStatus === 'closed' ? 'Closed'
       : rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1)
@@ -44,8 +59,10 @@ export async function fetchActiveIncidentsData(timeFilter) {
     }
     asset = asset || null
 
-    const source = incident.source || incident.detection_source || incident.rule_id || incident.attack_category || null
+    const source = incident.source || incident.detection_source || incident.correlation_rule?.name || incident.rule_id || incident.attack_category || null
     const assignee = incident.assignee || incident.owner || null
+    const findingCount = Array.isArray(incident.finding_refs) ? incident.finding_refs.length : 0
+    const eventCount = Array.isArray(incident.event_refs) ? incident.event_refs.length : Array.isArray(incident.events) ? incident.events.length : 0
 
     const createdTime = incident.created_at || (typeof incident.timestamp === 'number' ? new Date(incident.timestamp).toISOString() : incident.timestamp)
     const ageHours = createdTime ? Math.max(0, Math.round((Date.now() - new Date(createdTime).getTime()) / 3600000)) : null
@@ -57,6 +74,7 @@ export async function fetchActiveIncidentsData(timeFilter) {
     const lastActivity = incident.updated_at ? new Date(incident.updated_at).toLocaleString() : (createdTime ? new Date(createdTime).toLocaleString() : null)
 
     return {
+      tenantId: response.tenant_id,
       id: incident.incident_id || incident.id || 'N/A',
       severity,
       title,
@@ -67,6 +85,8 @@ export async function fetchActiveIncidentsData(timeFilter) {
       age,
       sla,
       lastActivity,
+      findingCount,
+      eventCount,
       raw: incident,
     }
   })

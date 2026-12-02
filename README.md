@@ -4,9 +4,9 @@ This is the React ThreatOps UI, separate from `compliance_platform/`. See the wo
 
 ## Current build status
 
-This folder contains a Vite configuration and `index.html`, while `package.json` scripts invoke Next.js for `dev` and `build`, and Vite for `preview`. `next.config.mjs` also exists. Resolve this mismatch and designate the supported runtime before standardizing local commands or production deployment. Do not assume `bun run build` or `bun run dev` validates the Vite app.
+Next.js is the supported runtime: `dev`, `build`, `start`, and `preview` all use Next.js. The Vite configuration and `index.html` are legacy and are not used by these scripts.
 
-Once the frontend owner selects the intended toolchain, update the package scripts and CI together, then verify install, lint, build, preview/start, health, proxy, and backend integration from a clean checkout.
+The browser uses same-origin API routes, which proxy requests to `BACKEND_URL` from the Next.js server. Set `BACKEND_URL` to an address reachable from that server; do not set browser-facing `NEXT_PUBLIC_API_BASE_URL` to a loopback address in hosted deployments. For local development, start the API gateway on port 8010 before signing in.
 
 ## Implementation map
 

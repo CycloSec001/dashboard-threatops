@@ -22,6 +22,7 @@ import {
   fetchEvidenceSources,
   fetchEvidenceRecords,
 } from '../api/evidenceApi'
+import { useThreatOps } from '../components/ClientShell'
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Constants
@@ -187,6 +188,7 @@ function LegendRow({ item, onFilter }) {
 //  Main Page
 // ─────────────────────────────────────────────────────────────────────────────
 export default function Evidence({ selectedTime, setActive }) {
+  const { currentUser } = useThreatOps()
   // ── Filters ───────────────────────────────────────────────────────────────
   const [dateRange, setDateRange] = useState(selectedTime || 'Last 7 Days')
   const [source, setSource] = useState('All Sources')
@@ -212,7 +214,7 @@ export default function Evidence({ selectedTime, setActive }) {
   const lastFetchRef = useRef(null)
 
   // ── Derived filters object ─────────────────────────────────────────────────
-  const filters = { timeLabel: dateRange, source, evidenceType, severity }
+  const filters = { timeLabel: dateRange, source, evidenceType, severity, tenantId: currentUser?.tenant_id }
 
   // ── Fetch helpers ──────────────────────────────────────────────────────────
   const loadAllData = useCallback(async () => {
@@ -249,7 +251,7 @@ export default function Evidence({ selectedTime, setActive }) {
       setRecords(recRes.value.data)
     } else { setErrRecords(true) }
     setLoadRecords(false)
-  }, [dateRange, source, evidenceType, severity]) // eslint-disable-line
+  }, [dateRange, source, evidenceType, severity, currentUser?.tenant_id]) // eslint-disable-line
 
   useEffect(() => { loadAllData() }, [loadAllData])
 

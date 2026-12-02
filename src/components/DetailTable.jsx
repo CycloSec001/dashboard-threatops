@@ -4,7 +4,7 @@ import { MdKeyboardArrowLeft, MdKeyboardArrowRight, MdMoreHoriz, MdSearch, MdFil
 import { CHART_SIZES } from '../utils/chartSizes'
 import DetailsModal from './DetailsModal'
 
-export default function DetailTable({ columns, data, title, description, searchable = true, searchPlaceholder = 'Search...' }) {
+export default function DetailTable({ columns, data, title, description, searchable = true, searchPlaceholder = 'Search...', onRowClick }) {
   // Normalise both {accessor, header} and {key, label} column shapes
   const cols = (columns || []).map(c => ({ accessor: c.accessor ?? c.key, header: c.header ?? c.label, render: c.render }))
   const [currentPage, setCurrentPage] = useState(1)
@@ -109,7 +109,7 @@ export default function DetailTable({ columns, data, title, description, searcha
               paginatedData.map((row, i) => (
                 <tr
                   key={i}
-                  onClick={() => setSelectedRow(row)}
+                  onClick={() => onRowClick ? onRowClick(row) : setSelectedRow(row)}
                   className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors group cursor-pointer"
                 >
                   {cols.map((col, j) => (
@@ -175,7 +175,7 @@ export default function DetailTable({ columns, data, title, description, searcha
       )}
 
       <DetailsModal
-        isOpen={!!selectedRow}
+        isOpen={!onRowClick && !!selectedRow}
         data={selectedRow}
         onClose={() => setSelectedRow(null)}
         title="Row Details (JSON)"

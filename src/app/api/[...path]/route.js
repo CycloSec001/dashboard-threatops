@@ -45,9 +45,9 @@ async function proxy(request, { params }) {
       statusText: response.statusText,
       headers: responseHeaders,
     })
-  } catch (err) {
+  } catch {
     return new Response(
-      JSON.stringify({ detail: 'Backend service unreachable', error: err.message }),
+      JSON.stringify({ detail: 'Backend service unreachable' }),
       {
         status: 503,
         headers: { 'Content-Type': 'application/json' },
