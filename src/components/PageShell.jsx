@@ -68,13 +68,12 @@ export function ActSection({ act, children, className = '' }) {
       <div className={`flex items-center gap-3 border-l-2 pl-3`} style={{ borderColor: meta.color }}>
         <div className={`flex items-center gap-2 px-2.5 py-1 rounded-[6px] ${meta.labelBg}`}>
           <Icon size={13} style={{ color: meta.color }} />
-          <span className={`text-[10px] font-bold uppercase tracking-[0.18em] ${meta.labelText}`}>
-            Act {meta.number}
+          <span className={`text-[10px] font-bold uppercase tracking-[0.12em] ${meta.labelText}`}>
+            {meta.title}
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-[13px] font-semibold text-white">{meta.title}</span>
-          <span className="text-[11px] text-[#4a5568]">{meta.hint}</span>
+          <span className="text-[11px] text-slate-400">{meta.hint}</span>
         </div>
       </div>
 
@@ -102,6 +101,7 @@ export default function PageShell({
   isStale = false,
   lastUpdated = null,
   onRefresh,
+  errorMessage = 'The backend request failed.',
 
   // Content
   children,
@@ -113,7 +113,7 @@ export default function PageShell({
         backgroundColor: '#070B11',
       }}
     >
-      <div className="flex flex-col gap-5 px-7 pt-6 pb-12">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 pt-5 pb-10 sm:px-6 lg:px-8">
 
         {/* ── Page Header ──────────────────────────────────────────────────── */}
         <div className="flex items-start justify-between mb-1">
@@ -121,7 +121,7 @@ export default function PageShell({
             <p className="text-[10px] font-semibold text-htb-green uppercase tracking-[0.15em] mb-0.5">
               {section}
             </p>
-            <h1 className="text-[26px] font-bold text-white leading-tight">{title}</h1>
+            <h1 className="text-2xl font-semibold text-white leading-tight sm:text-[26px]">{title}</h1>
             {subtitle && (
               <p className="text-[13px] text-[#9ca3af] mt-1">
                 {subtitle}{selectedTime ? ` — ${selectedTime}` : ''}
@@ -138,7 +138,7 @@ export default function PageShell({
                   </span>
                 )}
                 <span className="text-[11px] text-slate-400">
-                  Last updated: {new Date(lastUpdated).toLocaleTimeString()}
+                  Last refreshed: {new Date(lastUpdated).toLocaleTimeString()}
                 </span>
               </div>
             )}
@@ -188,7 +188,7 @@ export default function PageShell({
           >
             <MdErrorOutline className="text-red-400/60" size={48} />
             <p className="text-[15px] font-semibold text-[#9ca3af]">Unable to load page data</p>
-            <p className="text-[12px] text-[#4a5568]">The backend request failed.</p>
+            <p className="max-w-lg text-center text-[12px] text-slate-400">{errorMessage}</p>
             {onRefresh && (
               <button
                 onClick={onRefresh}

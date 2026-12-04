@@ -1,4 +1,5 @@
 import api from './client'
+import { bucketEventTimes } from '../adapters/timeSeries'
 
 const ranges = { 'Last 24 Hours': '24h', 'Last 7 Days': '7d', 'Last 30 Days': '30d', 'Last 90 Days': '90d' }
 
@@ -86,7 +87,7 @@ export async function fetchAlertsSignalsData(timeFilter) {
       suppressionRate: metric('suppress'),
       averageSignalRisk: metric('risk'),
     },
-    newSignalsTrend: [],
+    newSignalsTrend: bucketEventTimes(events?.data || [], timeFilter),
     recentSignals: (events?.data || []).map(normalizeEvent).filter(Boolean),
     totalCount: events?.metadata?.total_records ?? events?.count ?? 0,
     _lastUpdated: new Date().toISOString(),

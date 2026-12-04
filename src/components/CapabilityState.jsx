@@ -6,6 +6,7 @@ const COPY = {
   NOT_FOUND: ['Not found', 'The requested resource was not found.'],
   VALIDATION_ERROR: ['Validation error', 'The backend rejected the request context or parameters.'],
   UNSUPPORTED: ['Capability unavailable', 'This capability is not currently exposed by the backend.'],
+  EMPTY: ['No tenant data', 'The backend returned no records for this view.'],
 }
 
 export default function CapabilityState({ state = 'UNSUPPORTED', onRetry }) {

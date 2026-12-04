@@ -41,6 +41,11 @@
     cursor: not-allowed;
   }
 
+  :is(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -59,21 +64,15 @@
 
 @layer utilities {
   .bg-grid {
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-    background-size: 40px 40px;
+    background-color: #0b1118;
   }
 
-  /* Universal Page Background Unification across all 60+ routes */
+  /* Keep older inline page backgrounds aligned with the flat dashboard surface. */
   div[style*="#0B0F12"],
   div[style*="#0B0F14"],
   div[style*="#141B21"] {
-    background-color: #070B11 !important;
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) !important;
-    background-size: 40px 40px !important;
+    background-color: #0b1118 !important;
+    background-image: none !important;
   }
 
   .text-shadow-green {
@@ -90,41 +89,27 @@
 
   /* ── Dark Glassmorphism Design System ───────── */
   .glass-panel {
-    background: rgba(10, 16, 24, 0.42);
-    backdrop-filter: blur(16px) saturate(120%);
-    -webkit-backdrop-filter: blur(16px) saturate(120%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow:
-      0 8px 32px rgba(0, 0, 0, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    background: #101923;
+    border: 1px solid #263341;
   }
 
   .glass-panel-hover:hover {
-    background: rgba(14, 22, 34, 0.55);
-    border-color: rgba(255, 255, 255, 0.16);
-    box-shadow:
-      0 12px 36px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    background: #141f2b;
+    border-color: #3a4b5c;
   }
 
   .glass-table {
-    background: rgba(10, 16, 24, 0.42);
-    backdrop-filter: blur(16px) saturate(120%);
-    -webkit-backdrop-filter: blur(16px) saturate(120%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #101923;
+    border: 1px solid #263341;
     border-radius: 12px;
   }
 
   .glass-modal,
   .glass-dropdown {
     isolation: isolate;
-    background: rgba(8, 14, 23, 0.98);
-    backdrop-filter: blur(20px) saturate(120%);
-    -webkit-backdrop-filter: blur(20px) saturate(120%);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow:
-      0 20px 60px rgba(0, 0, 0, 0.7),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    background: #111b26;
+    border: 1px solid #304050;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
   }
 
   .app-navbar {
@@ -178,16 +163,12 @@
   /* ── Universal Utility Class Mappings for Legacy Solid Surfaces ── */
   .bg-\[\#111827\],
   .bg-htb-card {
-    background-color: rgba(10, 16, 24, 0.42) !important;
-    backdrop-filter: blur(16px) saturate(120%);
-    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    background-color: #101923 !important;
   }
 
   .bg-\[\#0d1117\],
   .bg-\[\#0e1520\] {
-    background-color: rgba(8, 13, 20, 0.55) !important;
-    backdrop-filter: blur(16px) saturate(120%);
-    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    background-color: #0d141d !important;
   }
 
   .border-\[\#1f2937\],
@@ -216,49 +197,19 @@
   /* ── KPI Cards True Dark Glass Door / Panel Effect ─────── */
   .kpi-glass-card {
     position: relative;
-    background-color: rgba(8, 14, 22, 0.38);
-    background-image:
-      linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.015) 35%, transparent 60%),
-      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-    background-size: 100% 100%, 40px 40px, 40px 40px;
-    backdrop-filter: blur(12px) saturate(120%);
-    -webkit-backdrop-filter: blur(12px) saturate(120%);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    box-shadow:
-      0 8px 32px rgba(0, 0, 0, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      inset 0 0 16px rgba(0, 217, 255, 0.02);
-    transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    background-color: #101923;
+    border: 1px solid #263341;
+    transition: border-color 150ms ease, background-color 150ms ease;
     overflow: hidden;
   }
 
   .kpi-glass-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(
-      115deg,
-      rgba(255, 255, 255, 0.05) 0%,
-      rgba(255, 255, 255, 0.01) 30%,
-      transparent 55%
-    );
-    pointer-events: none;
-    border-radius: inherit;
-    z-index: 0;
+    content: none;
   }
 
   .kpi-glass-card:hover {
-    background-color: rgba(12, 20, 32, 0.48);
-    border-color: rgba(255, 255, 255, 0.20);
-    box-shadow:
-      0 12px 36px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 0 20px rgba(0, 217, 255, 0.04);
-    transform: translateY(-2px);
+    background-color: #141f2b;
+    border-color: #3a4b5c;
   }
 
   /* ── Drag & Drop States ─────────────────────── */

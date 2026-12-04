@@ -35,14 +35,28 @@ function scheduleReconnect() {
 
 function connect() {
   if (!listeners.size || !getAuthState().token || socket) return
-  const url = getRealtimeWebSocketUrl()
+  let url
+  try {
+    url = getRealtimeWebSocketUrl()
+  } catch {
+    notify({ type: 'connection.status', status: 'error' })
+    scheduleReconnect()
+    return
+  }
   if (!url) {
     notify({ type: 'connection.status', status: 'unconfigured' })
     return
   }
 
   notify({ type: 'connection.status', status: 'connecting' })
-  const currentSocket = new WebSocket(url)
+  let currentSocket
+  try {
+    currentSocket = new WebSocket(url)
+  } catch {
+    notify({ type: 'connection.status', status: 'error' })
+    scheduleReconnect()
+    return
+  }
   socket = currentSocket
   currentSocket.onopen = () => {
     const token = getAuthState().token

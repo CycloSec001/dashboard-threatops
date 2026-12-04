@@ -2,6 +2,11 @@ import api from '../api/client'
 
 const ranges = { 'Last 24 Hours': '24h', 'Last 7 Days': '7d', 'Last 30 Days': '30d', 'Last 90 Days': '90d' }
 
+function timestampMilliseconds(value) {
+  if (typeof value === 'number') return value < 1e12 ? value * 1000 : value
+  return value ? new Date(value).getTime() : Number.NaN
+}
+
 export async function fetchActiveIncidentsData(timeFilter, expectedTenantId) {
   const response = await api.getIncidents({ timeRange: ranges[timeFilter] || '24h', limit: 50 })
   if (!Array.isArray(response?.data) || !response.tenant_id) {
@@ -32,6 +37,14 @@ export async function fetchActiveIncidentsData(timeFilter, expectedTenantId) {
   })
 
   let slaAtRiskCount = 0
+  const ageBuckets = [
+    { category: '<1h', count: 0 },
+    { category: '1-6h', count: 0 },
+    { category: '6–24h', count: 0 },
+    { category: '>24h', count: 0 },
+  ]
+  const slaCounts = new Map()
+  const responseDurations = []
 
   const incidentsTable = records.map(incident => {
     const rawSev = String(incident.severity || incident.alert?.type || incident.alert?.severity || '').toLowerCase()
@@ -64,12 +77,28 @@ export async function fetchActiveIncidentsData(timeFilter, expectedTenantId) {
     const findingCount = Array.isArray(incident.finding_refs) ? incident.finding_refs.length : 0
     const eventCount = Array.isArray(incident.event_refs) ? incident.event_refs.length : Array.isArray(incident.events) ? incident.events.length : 0
 
-    const createdTime = incident.created_at || (typeof incident.timestamp === 'number' ? new Date(incident.timestamp).toISOString() : incident.timestamp)
-    const ageHours = createdTime ? Math.max(0, Math.round((Date.now() - new Date(createdTime).getTime()) / 3600000)) : null
+    const rawCreatedTime = incident.created_at || incident.timestamp
+    const createdAtMs = timestampMilliseconds(rawCreatedTime)
+    const createdTime = Number.isFinite(createdAtMs) ? new Date(createdAtMs).toISOString() : rawCreatedTime
+    const ageHours = Number.isFinite(createdAtMs) ? Math.max(0, (Date.now() - createdAtMs) / 3600000) : null
+    if (ageHours !== null) {
+      const ageBucket = ageHours < 1 ? 0 : ageHours < 6 ? 1 : ageHours < 24 ? 2 : 3
+      ageBuckets[ageBucket].count += 1
+    }
+
+    const responseAt = incident.first_response_at || incident.acknowledged_at
+    const responseAtMs = timestampMilliseconds(responseAt)
+    if (Number.isFinite(createdAtMs) && Number.isFinite(responseAtMs) && responseAtMs >= createdAtMs) {
+      responseDurations.push((responseAtMs - createdAtMs) / 60000)
+    }
     const age = ageHours != null && !isNaN(ageHours) ? `${ageHours}h` : null
 
     const sla = incident.sla_status || null
-    if (sla === 'Breached' || sla === 'At Risk') slaAtRiskCount += 1
+    if (sla) {
+      const normalizedSla = String(sla)
+      slaCounts.set(normalizedSla, (slaCounts.get(normalizedSla) || 0) + 1)
+      if (['breached', 'at risk'].includes(normalizedSla.toLowerCase())) slaAtRiskCount += 1
+    }
 
     const lastActivity = incident.updated_at ? new Date(incident.updated_at).toLocaleString() : (createdTime ? new Date(createdTime).toLocaleString() : null)
 
@@ -109,12 +138,20 @@ export async function fetchActiveIncidentsData(timeFilter, expectedTenantId) {
       high: { value: counts.severity.HIGH },
       unassigned: { value: counts.unassigned },
       slaAtRisk: { value: slaAtRiskCount },
-      avgResponseTime: { value: null },
+      avgResponseTime: {
+        value: responseDurations.length
+          ? `${Math.round(responseDurations.reduce((total, duration) => total + duration, 0) / responseDurations.length)} min`
+          : null,
+      },
     },
     incidentSeverity: severity,
     incidentStatus: status,
-    incidentAge: [],
-    slaCompliance: [],
+    incidentAge: ageBuckets.some(bucket => bucket.count) ? ageBuckets : [],
+    slaCompliance: [...slaCounts].map(([name, value]) => ({
+      name,
+      value,
+      fill: ['breached', 'at risk'].includes(name.toLowerCase()) ? '#f97316' : '#34d399',
+    })),
     incidentsTable,
     _lastUpdated: new Date().toISOString(),
   }

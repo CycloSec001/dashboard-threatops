@@ -11,6 +11,8 @@ import { FiFilter } from 'react-icons/fi'
 
 import { fetchAlertsSignalsData } from '../api/alertsSignalsApi'
 import { alertsSignalsKpis } from '../data/threatOpsAlertsSignalsKpis'
+import DetailsModal from '../components/DetailsModal'
+import { requestState } from '../adapters/responseAdapter'
 
 const TT = { backgroundColor: 'rgba(10, 15, 25, 0.9)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#f3f4f6', fontSize: '11px', boxShadow: '0 4px 12px rgba(0,0,0,0.5)' }
 
@@ -48,7 +50,8 @@ const FilterDropdown = ({ label, options, value, onChange }) => (
 export default function AlertsSignals({ selectedTime, setActive }) {
   const [data, setData] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [isError, setIsError] = useState(false)
+  const [errorState, setErrorState] = useState(null)
+  const [selectedSignal, setSelectedSignal] = useState(null)
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState('All')
   const [filterSeverity, setFilterSeverity] = useState('All')
@@ -59,8 +62,10 @@ export default function AlertsSignals({ selectedTime, setActive }) {
   const pageSize = 10
   
   const load = useCallback(async () => {
-    setIsLoading(true); setIsError(false)
-    try { setData(await fetchAlertsSignalsData(selectedTime)) } catch { setIsError(true) } finally { setIsLoading(false) }
+    setIsLoading(true); setErrorState(null)
+    try { setData(await fetchAlertsSignalsData(selectedTime)) }
+    catch (error) { setErrorState(requestState(error)) }
+    finally { setIsLoading(false) }
   }, [selectedTime])
   useEffect(() => { load() }, [load])
 
@@ -101,7 +106,8 @@ export default function AlertsSignals({ selectedTime, setActive }) {
   return (
     <PageShell section="Command Center" title="Alerts & Signals"
       subtitle="Monitor incoming signals, anomalies and correlation activity in real time."
-      selectedTime={selectedTime} isLoading={isLoading} isError={isError}
+      selectedTime={selectedTime} isLoading={isLoading} isError={Boolean(errorState)}
+      errorMessage={errorState ? `${errorState.replaceAll('_', ' ').toLowerCase()}. Retry to load the latest signals.` : undefined}
       isPartial={false} lastUpdated={data?._lastUpdated} onRefresh={load}>
 
       <div className="flex flex-col gap-2.5">
@@ -221,11 +227,11 @@ export default function AlertsSignals({ selectedTime, setActive }) {
                       <td className="px-2.5 py-1.5 whitespace-nowrap"><StatusBadge val={row.status} /></td>
                       <td className={`px-2.5 py-1.5 font-medium whitespace-nowrap ${row.correlated === 'Yes' ? 'text-emerald-400' : 'text-slate-500'}`}>{row.correlated}</td>
                       <td className={`px-2.5 py-1.5 font-medium whitespace-nowrap ${row.anomaly === 'Yes' ? 'text-emerald-400' : 'text-slate-500'}`}>{row.anomaly}</td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">{row.incident !== '-' && row.incident !== 'N/A' ? <span className="text-cyan-400 hover:underline cursor-pointer font-mono">{row.incident}</span> : <span className="text-slate-600">-</span>}</td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap">{row.incident !== '-' && row.incident !== 'N/A' ? <button type="button" onClick={() => setActive?.('active_incidents')} className="font-mono text-cyan-400 hover:underline">{row.incident}</button> : <span className="text-slate-600">-</span>}</td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap text-right pr-3">
                         <div className="flex items-center justify-end gap-1.5 text-slate-400 opacity-20 group-hover:opacity-100 transition-opacity">
-                          <button className="hover:text-cyan-400 transition-colors" title="View Details"><HiOutlineEye size={13} /></button>
-                          <button className="hover:text-white transition-colors" title="Open in new tab"><HiOutlineExternalLink size={13} /></button>
+                          <button type="button" onClick={() => setSelectedSignal(row.raw)} className="hover:text-cyan-400 transition-colors" title="View event details"><HiOutlineEye size={13} /></button>
+                          <button type="button" onClick={() => setActive?.('investigation_workspace')} disabled={row.incident === '-' || row.incident === 'N/A'} className="hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40" title="Open investigation"><HiOutlineExternalLink size={13} /></button>
                         </div>
                       </td>
                     </tr>
@@ -279,6 +285,7 @@ export default function AlertsSignals({ selectedTime, setActive }) {
         </div>
 
       </div>
+      <DetailsModal isOpen={Boolean(selectedSignal)} onClose={() => setSelectedSignal(null)} data={selectedSignal} />
     </PageShell>
   )
 }

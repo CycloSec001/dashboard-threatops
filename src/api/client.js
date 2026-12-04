@@ -39,8 +39,10 @@ export function getAuthState() {
 }
 
 export function getRealtimeWebSocketUrl() {
-  if (!REALTIME_URL && !API_BASE_URL) return null
-  const url = new URL(REALTIME_URL || '/api/v1/realtime', API_BASE_URL || undefined)
+  const browserOrigin = typeof window !== 'undefined' ? window.location.origin : null
+  const baseUrl = API_BASE_URL || browserOrigin
+  if (!REALTIME_URL && !baseUrl) return null
+  const url = new URL(REALTIME_URL || '/api/v1/realtime', baseUrl)
   if (url.protocol === 'https:') url.protocol = 'wss:'
   else if (url.protocol === 'http:') url.protocol = 'ws:'
   return url.toString()
@@ -189,7 +191,7 @@ export const api = {
   getAuditLog: id => apiClient(`/api/v1/audit/${encodeURIComponent(id)}`),
   getCorrelationRules: () => apiClient('/api/v1/correlation/rules'),
   getCorrelationChains: params => apiClient(`/api/v1/correlation/chains${queryString({ limit: params?.limit, cursor: params?.cursor })}`),
-  getKpiMetrics: params => apiClient(`/api/v1/kpis/metrics${queryString({ time_range: params?.timeRange })}`),
+  getKpiMetrics: params => apiClient(`/api/v1/kpis/metrics${queryString({ time_range: params?.timeRange, category: params?.category })}`),
   getKpiMetric: (id, timeRange = '24h') => apiClient(`/api/v1/kpis/metrics/${encodeURIComponent(id)}?time_range=${encodeURIComponent(timeRange)}`),
   getKpiDefinitions: params => apiClient(`/api/v1/kpis/definitions${queryString({ category: params?.category })}`),
   getKpiDashboard: (id = 'threatops_main', timeRange = '24h') => apiClient(`/api/v1/kpis/dashboards/${encodeURIComponent(id)}?time_range=${encodeURIComponent(timeRange)}`),

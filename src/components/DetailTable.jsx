@@ -118,7 +118,16 @@ export default function DetailTable({ columns, data, title, description, searcha
                     </td>
                   ))}
                   <td className="px-5 py-3 text-right">
-                    <button className="text-slate-500 hover:text-white opacity-0 group-hover:opacity-100 transition-all p-1">
+                    <button
+                      type="button"
+                      aria-label="View row details"
+                      onClick={event => {
+                        event.stopPropagation()
+                        if (onRowClick) onRowClick(row)
+                        else setSelectedRow(row)
+                      }}
+                      className="text-slate-500 hover:text-white opacity-0 group-hover:opacity-100 transition-all p-1"
+                    >
                       <MdMoreHoriz size={16} />
                     </button>
                   </td>

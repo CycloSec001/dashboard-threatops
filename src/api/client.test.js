@@ -6,10 +6,10 @@ const storage = {
   setItem() { throw new Error('Authentication must not be persisted.') },
   removeItem(key) { this.removed.push(key) },
 }
-globalThis.window = {}
+globalThis.window = { location: { origin: 'https://dashboard.example.test' } }
 globalThis.localStorage = storage
 
-const { api, apiClient, getAuthState, login } = await import('./client.js')
+const { api, apiClient, getAuthState, getRealtimeWebSocketUrl, login } = await import('./client.js')
 
 test('keeps authenticated tokens in memory and scopes requests to the session', async () => {
   let request
@@ -60,4 +60,17 @@ test('targets the persisted incident status endpoint', async () => {
   assert.equal(request.url, '/api/v1/incidents/incident%2Ftest/status')
   assert.equal(request.options.method, 'PATCH')
   assert.deepEqual(JSON.parse(request.options.body), { status: 'triaged' })
+})
+
+test('preserves the KPI category filter and resolves the same-origin realtime endpoint', async () => {
+  let requestUrl
+  globalThis.fetch = async url => {
+    requestUrl = url
+    return Response.json({ data: [] })
+  }
+
+  await api.getKpiMetrics({ timeRange: '7d', category: 'detection' })
+
+  assert.equal(requestUrl, '/api/v1/kpis/metrics?time_range=7d&category=detection')
+  assert.equal(getRealtimeWebSocketUrl(), 'wss://dashboard.example.test/api/v1/realtime')
 })
